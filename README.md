@@ -9,7 +9,7 @@ in one simple place. Built with a working therapist, for the admin work that tak
 
 - [x] Therapist accounts (sign up, sign in, sign out, delete the account and everything under it)
 - [x] Patients: name, phone (any Israeli format, kept ready for WhatsApp), price per session
-- [ ] Calendar: book, move and cancel appointments
+- [x] Calendar: the week Sunday to Friday (one day at a time on a phone); book a session or the same one every week, move it, cancel it or the rest of its weeks. Two sessions never overlap: checked by the server, and by the database itself (a PostgreSQL exclusion constraint)
 - [ ] Tomorrow's reminders, each a tap away in WhatsApp
 - [ ] A link for the patient to confirm or cancel
 - [ ] Payments: who paid, who still owes

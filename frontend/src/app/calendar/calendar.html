@@ -1,0 +1,270 @@
+<section class="page" aria-labelledby="calendar-title">
+  <header class="top">
+    <h1 id="calendar-title">{{ title() }}</h1>
+    <div class="nav" role="group" aria-label="מעבר בין שבועות">
+      <button type="button" class="button" (click)="goWeek(-1)" aria-label="השבוע הקודם">→</button>
+      <button type="button" class="button" (click)="goWeek(0)">היום</button>
+      <button type="button" class="button" (click)="goWeek(1)" aria-label="השבוע הבא">←</button>
+    </div>
+  </header>
+
+  @if (slow()) {
+    <p class="hint" role="status">{{ waking }}</p>
+  }
+  @if (loadProblem()) {
+    <p class="problem" role="alert">
+      {{ loadProblem() }}
+      <button type="button" class="link" (click)="loadWeek()">לנסות שוב</button>
+    </p>
+  }
+  @if (patients()?.length === 0) {
+    <p class="notice">כדי לקבוע פגישות, צריך קודם <a routerLink="/patients">להוסיף מטופל</a>.</p>
+  }
+
+  <div class="phone-days" role="tablist" aria-label="יום">
+    @for (d of days(); track d.index) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="phoneDay() === d.index"
+        [class.today]="d.today"
+        (click)="phoneDay.set(d.index)"
+      >
+        <span>{{ dayLetters[d.index] }}</span>
+        <span class="num">{{ d.number }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="layout" [class.with-panel]="panel() !== null">
+    <div class="week" [style.--row.px]="ROW" [attr.aria-busy]="appointments() === null">
+      <div class="corner"></div>
+      @for (d of days(); track d.index) {
+        <div class="day-head" [class.today]="d.today" [class.off-phone]="phoneDay() !== d.index">
+          <span class="day-name">{{ d.name }}</span>
+          <span class="day-num">{{ d.number }}</span>
+        </div>
+      }
+
+      <div class="hours" aria-hidden="true">
+        @for (s of slots(); track s.minutes) {
+          <div class="hour">{{ s.label }}</div>
+        }
+      </div>
+
+      @for (d of days(); track d.index) {
+        <div class="column" [class.today]="d.today" [class.off-phone]="phoneDay() !== d.index">
+          @for (s of slots(); track s.minutes) {
+            <button
+              type="button"
+              class="slot"
+              [class.hour-line]="s.label !== ''"
+              [class.short]="isShortDay(d.index, s.minutes)"
+              (click)="openBooking(d.index, s.minutes)"
+              [attr.aria-label]="'קביעת פגישה ביום ' + d.name + ' ב־' + s.time"
+            ></button>
+          }
+          @for (p of placed(); track p.appointment.id) {
+            @if (p.day === d.index) {
+              <button
+                type="button"
+                class="session"
+                [class.chosen]="
+                  panel()?.kind === 'details' && $any(panel()).appointment.id === p.appointment.id
+                "
+                [style.top.px]="p.top"
+                [style.height.px]="p.height"
+                (click)="openDetails(p.appointment)"
+              >
+                <span class="who">{{ p.appointment.patientName }}</span>
+                <span class="when ltr">{{ p.label }}</span>
+                @if (p.appointment.weekly) {
+                  <span class="weekly" title="פגישה קבועה, כל שבוע">↻</span>
+                }
+              </button>
+            }
+          }
+        </div>
+      }
+    </div>
+
+    @if (panel(); as p) {
+      <aside class="panel" [attr.aria-label]="p.kind === 'book' ? 'פגישה חדשה' : 'פרטי הפגישה'">
+        @if (p.kind === 'book') {
+          <h2>פגישה חדשה</h2>
+          <form (ngSubmit)="book()">
+            <div class="field">
+              <label for="b-patient">מטופל</label>
+              <select
+                id="b-patient"
+                name="patient"
+                [ngModel]="p.patientId"
+                (ngModelChange)="set('patientId', $event)"
+              >
+                <option [ngValue]="null" disabled>בחירה...</option>
+                @for (pt of patients() ?? []; track pt.id) {
+                  <option [ngValue]="pt.id">{{ pt.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="row2">
+              <div class="field">
+                <label for="b-date">תאריך</label>
+                <input
+                  id="b-date"
+                  name="date"
+                  type="date"
+                  [ngModel]="p.date"
+                  (ngModelChange)="set('date', $event)"
+                />
+              </div>
+              <div class="field">
+                <label for="b-time">שעה</label>
+                <input
+                  id="b-time"
+                  name="time"
+                  type="time"
+                  step="300"
+                  [ngModel]="p.time"
+                  (ngModelChange)="set('time', $event)"
+                />
+              </div>
+            </div>
+            <div class="field">
+              <label for="b-minutes">אורך (דקות)</label>
+              <input
+                id="b-minutes"
+                name="minutes"
+                type="number"
+                min="10"
+                max="240"
+                step="5"
+                class="ltr"
+                [ngModel]="p.minutes"
+                (ngModelChange)="set('minutes', $event)"
+              />
+            </div>
+            <label class="check">
+              <input
+                type="checkbox"
+                name="weekly"
+                [ngModel]="p.weekly"
+                (ngModelChange)="set('weekly', $event)"
+              />
+              פגישה קבועה, כל שבוע
+            </label>
+            @if (p.weekly) {
+              <div class="field">
+                <label for="b-weeks">למשך כמה שבועות</label>
+                <input
+                  id="b-weeks"
+                  name="weeks"
+                  type="number"
+                  min="1"
+                  max="52"
+                  class="ltr"
+                  [ngModel]="p.weeks"
+                  (ngModelChange)="set('weeks', $event)"
+                />
+              </div>
+            }
+            @if (problem()) {
+              <p class="problem" role="alert">{{ problem() }}</p>
+            }
+            <div class="actions">
+              <button type="submit" class="button main" [disabled]="busy()">קביעה</button>
+              <button type="button" class="button" (click)="close()">סגירה</button>
+            </div>
+          </form>
+        } @else {
+          <h2>{{ p.appointment.patientName }}</h2>
+          @if (p.appointment.weekly) {
+            <p class="hint">פגישה קבועה, כל שבוע.</p>
+          }
+          <form (ngSubmit)="move()">
+            <div class="row2">
+              <div class="field">
+                <label for="m-date">תאריך</label>
+                <input
+                  id="m-date"
+                  name="date"
+                  type="date"
+                  [ngModel]="p.date"
+                  (ngModelChange)="set('date', $event)"
+                />
+              </div>
+              <div class="field">
+                <label for="m-time">שעה</label>
+                <input
+                  id="m-time"
+                  name="time"
+                  type="time"
+                  step="300"
+                  [ngModel]="p.time"
+                  (ngModelChange)="set('time', $event)"
+                />
+              </div>
+            </div>
+            <div class="field">
+              <label for="m-minutes">אורך (דקות)</label>
+              <input
+                id="m-minutes"
+                name="minutes"
+                type="number"
+                min="10"
+                max="240"
+                step="5"
+                class="ltr"
+                [ngModel]="p.minutes"
+                (ngModelChange)="set('minutes', $event)"
+              />
+            </div>
+            @if (p.appointment.weekly) {
+              <p class="note">שינוי כאן מזיז רק את הפגישה הזו, לא את השבועות האחרים.</p>
+            }
+            @if (problem()) {
+              <p class="problem" role="alert">{{ problem() }}</p>
+            }
+            <div class="actions">
+              <button type="submit" class="button main" [disabled]="busy()">שמירת השינוי</button>
+              <button type="button" class="button" (click)="close()">סגירה</button>
+            </div>
+          </form>
+
+          <div class="cancel-box">
+            @if (!p.confirmCancel) {
+              <button type="button" class="button danger" (click)="set('confirmCancel', true)">
+                ביטול הפגישה...
+              </button>
+            } @else {
+              <p>לבטל את הפגישה?</p>
+              <div class="actions wrap">
+                <button
+                  type="button"
+                  class="button danger"
+                  (click)="cancel(false)"
+                  [disabled]="busy()"
+                >
+                  רק את הפגישה הזו
+                </button>
+                @if (p.appointment.weekly) {
+                  <button
+                    type="button"
+                    class="button danger"
+                    (click)="cancel(true)"
+                    [disabled]="busy()"
+                  >
+                    את זו וכל הבאות
+                  </button>
+                }
+                <button type="button" class="button" (click)="set('confirmCancel', false)">
+                  לא לבטל
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </aside>
+    }
+  </div>
+</section>

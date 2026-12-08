@@ -8,4 +8,4 @@ export const signedIn: CanActivateFn = () =>
 
 /** The sign-in page, only when not signed in. */
 export const signedOut: CanActivateFn = () =>
-  !inject(Auth).signedIn() || inject(Router).parseUrl('/patients');
+  !inject(Auth).signedIn() || inject(Router).parseUrl('/calendar');

@@ -14,6 +14,12 @@ export const routes: Routes = [
     loadComponent: () => import('./patients/patients').then((m) => m.PatientsPage),
     title: 'מטופלים · ClinicDesk',
   },
-  { path: '', pathMatch: 'full', redirectTo: 'patients' },
-  { path: '**', redirectTo: 'patients' },
+  {
+    path: 'calendar',
+    canActivate: [signedIn],
+    loadComponent: () => import('./calendar/calendar').then((m) => m.CalendarPage),
+    title: 'יומן · ClinicDesk',
+  },
+  { path: '', pathMatch: 'full', redirectTo: 'calendar' },
+  { path: '**', redirectTo: 'calendar' },
 ];

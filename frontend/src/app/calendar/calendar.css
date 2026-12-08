@@ -1,0 +1,319 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.top h1 {
+  font-size: 26px;
+}
+
+.nav {
+  display: flex;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.notice {
+  margin: 0;
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+
+.notice a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.layout.with-panel {
+  grid-template-columns: 1fr 320px;
+}
+
+/* The week: a column of hours, then six days. */
+.week {
+  display: grid;
+  grid-template-columns: 52px repeat(6, 1fr);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.corner,
+.day-head {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 4px;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  z-index: 2;
+}
+
+.day-head {
+  display: flex;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--line);
+}
+
+.day-name {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.day-num {
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.day-head.today .day-num {
+  color: var(--accent);
+}
+
+.hours {
+  display: flex;
+  flex-direction: column;
+}
+
+.hour {
+  height: var(--row);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  transform: translateY(-7px);
+}
+
+.column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--line);
+}
+
+.column.today {
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+
+.slot {
+  height: var(--row);
+  border: none;
+  border-top: 1px dashed color-mix(in srgb, var(--line) 60%, transparent);
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.slot.hour-line {
+  border-top: 1px solid var(--line);
+}
+
+.slot:hover {
+  background: var(--accent-soft);
+}
+
+/* Friday after noon: still bookable, but plainly the end of the week. */
+.slot.short {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    color-mix(in srgb, var(--line) 45%, transparent) 6px 7px
+  );
+}
+
+.session {
+  position: absolute;
+  inset-inline: 3px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-align: start;
+  padding: 3px 7px;
+  font-size: 14px;
+  line-height: 1.25;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  z-index: 1;
+}
+
+.session.chosen {
+  outline: 3px solid var(--focus);
+}
+
+.session .who {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session .when {
+  font-size: 12px;
+  opacity: 0.9;
+  text-align: end;
+}
+
+.session .weekly {
+  position: absolute;
+  inset-inline-end: 6px;
+  bottom: 2px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 12px;
+}
+
+.panel h2 {
+  font-size: 20px;
+}
+
+.panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel select,
+.panel input[type='date'],
+.panel input[type='time'],
+.panel input[type='number'] {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  min-height: 42px;
+  width: 100%;
+}
+
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actions.wrap {
+  flex-wrap: wrap;
+}
+
+.cancel-box {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.cancel-box p {
+  margin: 0 0 8px;
+}
+
+.link {
+  background: none;
+  border: none;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.phone-days {
+  display: none;
+}
+
+/* On a phone: one day at a time, picked from a row of the week's days. */
+@media (max-width: 720px) {
+  .phone-days {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+
+  .phone-days button {
+    border: 1px solid var(--line);
+    background: var(--card);
+    border-radius: 10px;
+    padding: 4px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .phone-days button[aria-selected='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .phone-days button.today:not([aria-selected='true']) .num {
+    color: var(--accent);
+  }
+
+  .phone-days .num {
+    font-weight: 700;
+  }
+
+  .week {
+    grid-template-columns: 52px 1fr;
+  }
+
+  .off-phone {
+    display: none;
+  }
+
+  .layout.with-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .panel {
+    order: -1;
+    position: static;
+  }
+}

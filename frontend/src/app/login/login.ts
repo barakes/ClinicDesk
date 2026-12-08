@@ -39,7 +39,7 @@ export class Login {
     try {
       if (this.mode() === 'in') await this.auth.signIn(this.email, this.password);
       else await this.auth.signUp(this.email, this.password);
-      await this.router.navigateByUrl('/patients');
+      await this.router.navigateByUrl('/calendar');
     } catch (e) {
       this.problem.set(problemText(e, this.mode() === 'in' ? 'signIn' : 'signUp'));
     } finally {

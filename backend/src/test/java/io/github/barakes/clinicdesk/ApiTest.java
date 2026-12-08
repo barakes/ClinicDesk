@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import io.github.barakes.clinicdesk.accounts.AuthTokenRepository;
+import io.github.barakes.clinicdesk.appointments.AppointmentRepository;
 import io.github.barakes.clinicdesk.accounts.TherapistRepository;
 import io.github.barakes.clinicdesk.patients.PatientRepository;
 
@@ -51,6 +52,8 @@ class ApiTest {
     private AuthTokenRepository tokens;
     @Autowired
     private PatientRepository patients;
+    @Autowired
+    private AppointmentRepository appointments;
 
     private MockMvc mvc;
     private String address;
@@ -253,6 +256,176 @@ class ApiTest {
         assertEquals(0, therapists.count());
         assertEquals(0, patients.count());
         assertEquals(0, tokens.count());
+    }
+
+    // --- the calendar ---
+
+    private static String booking(String patientId, String startsAt, int minutes, int weeks) {
+        return "{\"patientId\":" + patientId + ",\"startsAt\":\"" + startsAt + "\",\"minutes\":" + minutes
+                + ",\"weeks\":" + weeks + "}";
+    }
+
+    private String book(String token, String patientId, String startsAt, int minutes) throws Exception {
+        String body = mvc.perform(json(as(token, post("/api/appointments")), booking(patientId, startsAt, minutes, 1)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return find(ID, body);
+    }
+
+    /** Sunday to Sunday, midnight in Israel. */
+    private static final String WEEK = "/api/appointments?from=2026-12-12T22:00:00Z&to=2026-12-19T22:00:00Z";
+
+    @Test
+    void aSessionIsBookedAndShownInItsWeek() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        mvc.perform(json(as(token, post("/api/appointments")), booking(noa, "2026-12-14T10:00:00+02:00", 50, 1)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].patientName").value("נועה"))
+                .andExpect(jsonPath("$[0].startsAt").value("2026-12-14T08:00:00Z"))
+                .andExpect(jsonPath("$[0].endsAt").value("2026-12-14T08:50:00Z"))
+                .andExpect(jsonPath("$[0].weekly").value(false));
+        book(token, noa, "2026-12-13T09:00:00+02:00", 50);
+        book(token, noa, "2026-12-21T09:00:00+02:00", 50); // the next week
+
+        // By time, only this week.
+        mvc.perform(as(token, get(WEEK)))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].startsAt").value("2026-12-13T07:00:00Z"))
+                .andExpect(jsonPath("$[1].startsAt").value("2026-12-14T08:00:00Z"));
+    }
+
+    @Test
+    void everyWeekKeepsTheClockTimeAcrossSummerTime() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        // Israel moves to summer time on Friday, March 26, 2027: 10:00 stays 10:00 on the clock.
+        mvc.perform(json(as(token, post("/api/appointments")), booking(noa, "2027-03-21T10:00:00+02:00", 50, 3)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].startsAt").value("2027-03-21T08:00:00Z"))
+                .andExpect(jsonPath("$[1].startsAt").value("2027-03-28T07:00:00Z"))
+                .andExpect(jsonPath("$[2].startsAt").value("2027-04-04T07:00:00Z"))
+                .andExpect(jsonPath("$[0].weekly").value(true));
+    }
+
+    @Test
+    void twoSessionsNeverOverlap() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        String avi = addPatient(token, "אבי");
+        book(token, noa, "2026-12-14T10:00:00+02:00", 50);
+
+        mvc.perform(json(as(token, post("/api/appointments")), booking(avi, "2026-12-14T10:30:00+02:00", 50, 1)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.taken[0]").value("2026-12-14T08:30:00Z"));
+        // Right after it is fine.
+        book(token, avi, "2026-12-14T10:50:00+02:00", 50);
+
+        // Every week, with one week taken: nothing is booked, and the answer says which week.
+        book(token, noa, "2026-12-28T12:00:00+02:00", 50);
+        mvc.perform(json(as(token, post("/api/appointments")), booking(avi, "2026-12-14T12:00:00+02:00", 50, 4)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.taken.length()").value(1))
+                .andExpect(jsonPath("$.taken[0]").value("2026-12-28T10:00:00Z"));
+        assertEquals(3, appointments.count());
+    }
+
+    @Test
+    void theDatabaseItselfRefusesAnOverlap() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        book(token, noa, "2026-12-14T10:00:00+02:00", 50);
+        var first = appointments.findAll().getFirst();
+        // Straight to the database, past the service's own check: the exclusion constraint still says no.
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> appointments.saveAndFlush(new io.github.barakes.clinicdesk.appointments.Appointment(
+                        first.getTherapistId(), first.getPatientId(), first.getStartsAt().plusSeconds(600),
+                        first.getEndsAt().plusSeconds(600), null, first.getStartsAt())));
+    }
+
+    @Test
+    void aSessionMovesOnlyToAFreeTime() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        String a = book(token, noa, "2026-12-14T10:00:00+02:00", 50);
+        book(token, noa, "2026-12-14T12:00:00+02:00", 50);
+
+        mvc.perform(json(as(token, put("/api/appointments/" + a)), "{\"startsAt\":\"2026-12-14T11:30:00+02:00\",\"minutes\":50}"))
+                .andExpect(status().isConflict());
+        // A little later than itself: it doesn't clash with itself.
+        mvc.perform(json(as(token, put("/api/appointments/" + a)), "{\"startsAt\":\"2026-12-14T10:15:00+02:00\",\"minutes\":60}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startsAt").value("2026-12-14T08:15:00Z"))
+                .andExpect(jsonPath("$.endsAt").value("2026-12-14T09:15:00Z"));
+    }
+
+    @Test
+    void cancellingOneOrTheRestOfTheWeeks() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        String body = mvc.perform(json(as(token, post("/api/appointments")), booking(noa, "2026-12-13T10:00:00+02:00", 50, 4)))
+                .andReturn().getResponse().getContentAsString();
+        Matcher ids = ID.matcher(body);
+        String[] week = new String[4];
+        for (int i = 0; i < 4; i++) {
+            assertTrue(ids.find());
+            week[i] = ids.group(1);
+        }
+        mvc.perform(as(token, delete("/api/appointments/" + week[0]))).andExpect(jsonPath("$.cancelled").value(1));
+        mvc.perform(as(token, delete("/api/appointments/" + week[2] + "?andFollowing=true"))).andExpect(jsonPath("$.cancelled").value(2));
+        mvc.perform(as(token, get("/api/appointments?from=2026-12-01T00:00:00Z&to=2027-01-31T00:00:00Z")))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(Long.parseLong(week[1])));
+        // A cancelled session is gone from the calendar, and its time is free again.
+        mvc.perform(as(token, delete("/api/appointments/" + week[0]))).andExpect(status().isNotFound());
+        book(token, noa, "2026-12-13T10:00:00+02:00", 50);
+    }
+
+    @Test
+    void aTherapistTouchesOnlyTheirOwnCalendar() throws Exception {
+        String dana = signUp("dana@example.com");
+        String yossi = signUp("yossi@example.com");
+        String danasPatient = addPatient(dana, "נועה");
+        String danasSession = book(dana, danasPatient, "2026-12-14T10:00:00+02:00", 50);
+
+        mvc.perform(json(as(yossi, post("/api/appointments")), booking(danasPatient, "2026-12-15T10:00:00+02:00", 50, 1)))
+                .andExpect(status().isNotFound());
+        mvc.perform(json(as(yossi, put("/api/appointments/" + danasSession)), "{\"startsAt\":\"2026-12-15T10:00:00+02:00\",\"minutes\":50}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(yossi, delete("/api/appointments/" + danasSession))).andExpect(status().isNotFound());
+        mvc.perform(as(yossi, get(WEEK))).andExpect(jsonPath("$.length()").value(0));
+        // Their calendars are separate: the same time is free for another therapist.
+        book(yossi, addPatient(yossi, "איתי"), "2026-12-14T10:00:00+02:00", 50);
+    }
+
+    @Test
+    void sessionsThatAreRefused() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        for (String body : new String[] {
+                booking(noa, "2026-12-14T10:00:00+02:00", 5, 1),
+                booking(noa, "2026-12-14T10:00:00+02:00", 245, 1),
+                booking(noa, "2026-12-14T10:00:00+02:00", 52, 1),
+                booking(noa, "2026-12-14T10:03:00+02:00", 50, 1),
+                booking(noa, "2026-12-14T10:00:00+02:00", 50, 0),
+                booking(noa, "2026-12-14T10:00:00+02:00", 50, 53),
+                "{\"patientId\":" + noa + ",\"minutes\":50}"}) {
+            mvc.perform(json(as(token, post("/api/appointments")), body)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(as(token, get("/api/appointments?from=2026-01-01T00:00:00Z&to=2026-06-01T00:00:00Z")))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, appointments.count());
+    }
+
+    @Test
+    void deletingAPatientDeletesTheirSessions() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        book(token, noa, "2026-12-14T10:00:00+02:00", 50);
+        mvc.perform(as(token, delete("/api/patients/" + noa))).andExpect(status().isNoContent());
+        assertEquals(0, appointments.count());
     }
 
     // --- the page ---

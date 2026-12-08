@@ -1,0 +1,153 @@
+<section class="page" aria-labelledby="payments-title">
+  <h1 id="payments-title">תשלומים</h1>
+
+  @if (slow()) {
+    <p class="hint" role="status">{{ waking }}</p>
+  }
+  @if (problem()) {
+    <p class="problem" role="alert">
+      {{ problem() }}
+      <button type="button" class="link" (click)="load()">לנסות שוב</button>
+    </p>
+  }
+
+  @if (data(); as d) {
+    <section class="block" aria-labelledby="owed-title">
+      <header class="block-head">
+        <h2 id="owed-title">מי עוד חייב</h2>
+        @if (d.owing.length) {
+          <span class="sum ltr">{{ shekels(d.owedTotal) }}</span>
+        }
+      </header>
+
+      @if (d.owing.length === 0) {
+        <p class="all-paid">כל הפגישות שעברו שולמו.</p>
+      } @else {
+        <ul class="owing">
+          @for (o of d.owing; track o.patientId) {
+            <li class="patient">
+              <div class="row">
+                <button
+                  type="button"
+                  class="who"
+                  (click)="open.set(open() === o.patientId ? null : o.patientId)"
+                  [attr.aria-expanded]="open() === o.patientId"
+                >
+                  <span class="name">{{ o.name }}</span>
+                  <span class="count">
+                    {{ o.sessions.length === 1 ? 'פגישה אחת' : o.sessions.length + ' פגישות' }}
+                    @if (o.unpriced) {
+                      · {{ o.unpriced === 1 ? 'אחת' : o.unpriced }} בלי מחיר
+                    }
+                  </span>
+                </button>
+                <span class="amount ltr">{{ o.total === 0 && o.unpriced ? '—' : shekels(o.total) }}</span>
+                <a
+                  class="button"
+                  [href]="link(o)"
+                  target="_blank"
+                  rel="noopener"
+                  [attr.aria-label]="'תזכורת תשלום בוואטסאפ ל' + o.name"
+                  >תזכורת</a
+                >
+                <button
+                  type="button"
+                  class="button main"
+                  (click)="payingAll.set(payingAll() === o.patientId ? null : o.patientId)"
+                  [attr.aria-expanded]="payingAll() === o.patientId"
+                >
+                  שולם הכול
+                </button>
+              </div>
+
+              @if (payingAll() === o.patientId) {
+                <div class="how" role="group" [attr.aria-label]="'איך ' + o.name + ' שילם/ה'">
+                  <span>איך שולם?</span>
+                  @for (m of methods; track m.id) {
+                    <button
+                      type="button"
+                      class="button"
+                      (click)="payAll(o, m.id)"
+                      [disabled]="busy()"
+                    >
+                      {{ m.name }}
+                    </button>
+                  }
+                </div>
+              }
+
+              @if (open() === o.patientId) {
+                <ul class="sessions">
+                  @for (s of o.sessions; track s.id) {
+                    <li>
+                      <span>{{ when(s.startsAt) }}</span>
+                      <span class="ltr">{{
+                        s.price === null ? 'בלי מחיר' : shekels(s.price)
+                      }}</span>
+                      <span
+                        class="pay-one"
+                        role="group"
+                        [attr.aria-label]="'תשלום על הפגישה של ' + when(s.startsAt)"
+                      >
+                        @for (m of methods; track m.id) {
+                          <button
+                            type="button"
+                            class="chip"
+                            (click)="payOne(s.id, m.id)"
+                            [disabled]="busy()"
+                          >
+                            {{ m.name }}
+                          </button>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="block" aria-labelledby="month-title">
+      <header class="block-head">
+        <h2 id="month-title">נכנס ב{{ monthName() }}</h2>
+        <span class="sum ltr">{{ shekels(d.month.total) }}</span>
+        <div class="nav" role="group" aria-label="מעבר בין חודשים">
+          <button type="button" class="button" (click)="goMonth(-1)" aria-label="החודש הקודם">
+            →
+          </button>
+          <button
+            type="button"
+            class="button"
+            (click)="goMonth(1)"
+            aria-label="החודש הבא"
+            [disabled]="isThisMonth()"
+          >
+            ←
+          </button>
+        </div>
+      </header>
+      @if (d.month.sessions.length === 0) {
+        <p class="hint">עוד לא סומנו תשלומים בחודש הזה.</p>
+      } @else {
+        <ul class="paid">
+          @for (s of d.month.sessions; track s.id) {
+            <li>
+              <span class="date ltr">{{ short(s.paidAt) }}</span>
+              <span class="name">{{ s.patientName }}</span>
+              <span class="method">{{ methodName(s.method) }}</span>
+              <span class="ltr">{{ s.price === null ? '—' : shekels(s.price) }}</span>
+              <button type="button" class="link" (click)="unpay(s.id)" [disabled]="busy()">
+                לא שולם
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  } @else if (!problem()) {
+    <p class="hint">טוען...</p>
+  }
+</section>

@@ -272,6 +272,27 @@
   flex-wrap: wrap;
 }
 
+.pay-box {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pay-title {
+  margin: 0;
+  font-weight: 700;
+  display: flex;
+  gap: 8px;
+}
+
+.paid-line {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .cancel-box {
   border-top: 1px solid var(--line);
   padding-top: 12px;

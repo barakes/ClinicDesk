@@ -584,6 +584,116 @@ class ApiTest {
         mvc.perform(from(get("/api/answers/" + link))).andExpect(status().isTooManyRequests());
     }
 
+    // --- payments ---
+
+    private static final String THIS_MONTH = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Jerusalem")).toString();
+
+    private String addUnpricedPatient(String token, String name) throws Exception {
+        String body = mvc.perform(json(as(token, post("/api/patients")), patient(name, "052-7654321", null)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return find(ID, body);
+    }
+
+    private void pay(String token, String session, String body) throws Exception {
+        mvc.perform(json(as(token, post("/api/appointments/" + session + "/payment")), body)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void whoStillOwesAndHowMuch() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה"); // 350 a session
+        String avi = addUnpricedPatient(token, "אבי");
+        book(token, noa, "2026-11-02T10:00:00+02:00", 50);
+        book(token, noa, "2026-11-09T10:00:00+02:00", 50);
+        book(token, avi, "2026-11-03T10:00:00+02:00", 50);
+        String cancelled = book(token, noa, "2026-11-16T10:00:00+02:00", 50);
+        mvc.perform(as(token, delete("/api/appointments/" + cancelled)));
+        book(token, noa, "2027-02-01T10:00:00+02:00", 50); // not yet: owes nothing for it
+
+        mvc.perform(as(token, get("/api/payments?month=" + THIS_MONTH)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.owedTotal").value(700))
+                .andExpect(jsonPath("$.owing.length()").value(2))
+                .andExpect(jsonPath("$.owing[0].name").value("נועה"))
+                .andExpect(jsonPath("$.owing[0].total").value(700))
+                .andExpect(jsonPath("$.owing[0].sessions.length()").value(2))
+                .andExpect(jsonPath("$.owing[0].phone").value("972501234567"))
+                // A patient with no price: owed, with the price unknown.
+                .andExpect(jsonPath("$.owing[1].name").value("אבי"))
+                .andExpect(jsonPath("$.owing[1].total").value(0))
+                .andExpect(jsonPath("$.owing[1].unpriced").value(1))
+                .andExpect(jsonPath("$.month.total").value(0));
+    }
+
+    @Test
+    void aSessionIsPaidOnceAndKeepsWhatWasPaid() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        String first = book(token, noa, "2026-11-02T10:00:00+02:00", 50);
+        String second = book(token, noa, "2026-11-09T10:00:00+02:00", 50);
+
+        pay(token, first, "{\"method\":\"bit\"}");
+        pay(token, second, "{\"method\":\"cash\",\"price\":300}"); // a different price, this time
+        mvc.perform(json(as(token, post("/api/appointments/" + first + "/payment")), "{\"method\":\"cash\"}"))
+                .andExpect(status().isConflict());
+
+        // The patient's price goes up later: what was paid stays as it was.
+        mvc.perform(json(as(token, put("/api/patients/" + noa)), patient("נועה", "050-1234567", 400)));
+        mvc.perform(as(token, get("/api/payments?month=" + THIS_MONTH)))
+                .andExpect(jsonPath("$.owing.length()").value(0))
+                .andExpect(jsonPath("$.month.total").value(650))
+                .andExpect(jsonPath("$.month.sessions.length()").value(2))
+                .andExpect(jsonPath("$.month.sessions[0].method").value("bit"))
+                .andExpect(jsonPath("$.month.sessions[0].price").value(350))
+                .andExpect(jsonPath("$.month.sessions[1].price").value(300));
+        // And the calendar shows it.
+        mvc.perform(as(token, get("/api/appointments?from=2026-11-01T00:00:00Z&to=2026-11-10T00:00:00Z")))
+                .andExpect(jsonPath("$[0].paidMethod").value("bit"))
+                .andExpect(jsonPath("$[1].price").value(300));
+
+        // Marked by mistake: owed again.
+        mvc.perform(as(token, delete("/api/appointments/" + first + "/payment"))).andExpect(status().isNoContent());
+        mvc.perform(as(token, get("/api/payments?month=" + THIS_MONTH)))
+                .andExpect(jsonPath("$.owing[0].total").value(350))
+                .andExpect(jsonPath("$.month.total").value(300));
+    }
+
+    @Test
+    void everythingAPatientOwesPaidAtOnce() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        String avi = addPatient(token, "אבי");
+        book(token, noa, "2026-11-02T10:00:00+02:00", 50);
+        book(token, noa, "2026-11-09T10:00:00+02:00", 50);
+        book(token, avi, "2026-11-03T10:00:00+02:00", 50);
+        mvc.perform(json(as(token, post("/api/patients/" + noa + "/payment")), "{\"method\":\"transfer\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paid").value(2));
+        mvc.perform(as(token, get("/api/payments?month=" + THIS_MONTH)))
+                .andExpect(jsonPath("$.owing.length()").value(1))
+                .andExpect(jsonPath("$.owing[0].name").value("אבי"))
+                .andExpect(jsonPath("$.month.total").value(700));
+    }
+
+    @Test
+    void paymentsThatAreRefused() throws Exception {
+        String dana = signUp("dana@example.com");
+        String yossi = signUp("yossi@example.com");
+        String noa = addPatient(dana, "נועה");
+        String session = book(dana, noa, "2026-11-02T10:00:00+02:00", 50);
+        for (String body : new String[] {"{\"method\":\"card\"}", "{}", "{\"method\":\"bit\",\"price\":-1}",
+                "{\"method\":\"bit\",\"price\":10001}"}) {
+            mvc.perform(json(as(dana, post("/api/appointments/" + session + "/payment")), body)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(json(as(yossi, post("/api/appointments/" + session + "/payment")), "{\"method\":\"bit\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(yossi, delete("/api/appointments/" + session + "/payment"))).andExpect(status().isNotFound());
+        mvc.perform(json(as(yossi, post("/api/patients/" + noa + "/payment")), "{\"method\":\"bit\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(yossi, get("/api/payments?month=" + THIS_MONTH))).andExpect(jsonPath("$.owing.length()").value(0));
+        mvc.perform(as(dana, get("/api/payments?month=2026-13"))).andExpect(status().isBadRequest());
+    }
+
     // --- the page ---
 
     @Test

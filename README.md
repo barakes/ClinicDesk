@@ -12,7 +12,7 @@ in one simple place. Built with a working therapist, for the admin work that tak
 - [x] Calendar: the week Sunday to Friday (one day at a time on a phone); book a session or the same one every week, move it, cancel it or the rest of its weeks. Two sessions never overlap: checked by the server, and by the database itself (a PostgreSQL exclusion constraint)
 - [x] Tomorrow's reminders, each a tap away in WhatsApp: the message ready in the therapist's own wording, sent from her own number, marked so no one gets two (a moved session's reminder is due again)
 - [x] A link in the reminder for the patient to say they're coming or can't, without signing in: signed with HMAC-SHA256 (nothing stored, can't be guessed or changed into another session's), shows only the time, open until the session starts; wrong links are rate-limited
-- [ ] Payments: who paid, who still owes
+- [x] Payments: mark a session paid (bit, cash, transfer) from the calendar, or all a patient owes at once; who still owes and how much, with a gentle WhatsApp note; what came in each month. The price paid is kept on the session, so a later change of price doesn't rewrite the past
 
 ## Stack
 

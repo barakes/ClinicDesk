@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { problemText } from '../core/auth';
 import { WAKING, slowAfter } from '../core/slow';
 import { Patient, Patients } from '../patients/patients.service';
+import { METHODS, Method, Payments, methodName, shekels } from '../payments/payments.service';
 import { Appointment, Calendar, takenTimes } from './calendar.service';
 import {
   DAYS_SHOWN,
@@ -69,6 +70,10 @@ interface Placed {
 export class CalendarPage {
   private readonly api = inject(Calendar);
   private readonly patientsApi = inject(Patients);
+  private readonly paymentsApi = inject(Payments);
+  protected readonly methods = METHODS;
+  protected readonly methodName = methodName;
+  protected readonly shekels = shekels;
 
   protected readonly start = signal(weekStart(new Date()));
   protected readonly appointments = signal<Appointment[] | null>(null);
@@ -237,6 +242,23 @@ export class CalendarPage {
     const p = this.panel();
     if (!p || p.kind !== 'details' || this.busy()) return;
     await this.send(() => this.api.cancel(p.appointment.id, andFollowing));
+  }
+
+  /** Over already: its payment can be marked here too. */
+  protected isOver(a: Appointment) {
+    return new Date(a.endsAt).getTime() <= Date.now();
+  }
+
+  protected async pay(method: Method) {
+    const p = this.panel();
+    if (!p || p.kind !== 'details' || this.busy()) return;
+    await this.send(() => this.paymentsApi.pay(p.appointment.id, method));
+  }
+
+  protected async unpay() {
+    const p = this.panel();
+    if (!p || p.kind !== 'details' || this.busy()) return;
+    await this.send(() => this.paymentsApi.unpay(p.appointment.id));
   }
 
   private minutesOk(minutes: number) {

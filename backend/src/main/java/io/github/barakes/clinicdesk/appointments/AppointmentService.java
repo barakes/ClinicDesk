@@ -35,9 +35,12 @@ public class AppointmentService {
     /** Weekly sessions repeat on the same clock time in Israel, also across the change to and from summer time. */
     public static final ZoneId ISRAEL = ZoneId.of("Asia/Jerusalem");
 
-    /** response: the patient's answer through the reminder's link ("coming", "cancel"), or null. */
+    /**
+     * response: the patient's answer through the reminder's link ("coming", "cancel"), or null.
+     * price: this session's, or the patient's usual one (null if neither is set). paidMethod: null until paid.
+     */
     public record AppointmentView(Long id, Long patientId, String patientName, Instant startsAt, Instant endsAt,
-                                  boolean weekly, String response) {
+                                  boolean weekly, String response, Integer price, String paidMethod) {
     }
 
     /** The answer when a time is taken: which of the asked times are. */
@@ -138,7 +141,8 @@ public class AppointmentService {
         return appointment.getRemindedAt();
     }
 
-    Appointment booked(Long therapistId, Long id) {
+    /** The therapist's own session, still booked; 404 otherwise. */
+    public Appointment booked(Long therapistId, Long id) {
         Appointment appointment = appointments.findByIdAndTherapistId(id, therapistId).orElseThrow(Errors.NotFound::new);
         if (!Appointment.BOOKED.equals(appointment.getStatus())) {
             throw new Errors.NotFound();
@@ -153,6 +157,11 @@ public class AppointmentService {
             // Another request booked the same time a moment ago: the database's constraint caught it.
             throw new Taken(list.stream().map(Appointment::getStartsAt).toList());
         }
+    }
+
+    /** This session's own price, or else its patient's usual one. */
+    public static Integer priceOf(Appointment a, Patient p) {
+        return a.getPrice() != null ? a.getPrice() : p == null ? null : p.getSessionPrice();
     }
 
     private static Duration length(Integer minutes) {
@@ -173,12 +182,16 @@ public class AppointmentService {
     }
 
     private List<AppointmentView> views(Long therapistId, List<Appointment> list) {
-        Map<Long, String> names = patientRows.findAllById(list.stream().map(Appointment::getPatientId).distinct().toList())
+        Map<Long, Patient> byId = patientRows.findAllById(list.stream().map(Appointment::getPatientId).distinct().toList())
                 .stream().filter(p -> p.getTherapistId().equals(therapistId))
-                .collect(Collectors.toMap(Patient::getId, Patient::getName, (a, b) -> a));
+                .collect(Collectors.toMap(Patient::getId, p -> p, (a, b) -> a));
         return list.stream()
-                .map(a -> new AppointmentView(a.getId(), a.getPatientId(), names.getOrDefault(a.getPatientId(), ""),
-                        a.getStartsAt(), a.getEndsAt(), a.getSeriesId() != null, a.getResponse()))
+                .map(a -> {
+                    Patient p = byId.get(a.getPatientId());
+                    return new AppointmentView(a.getId(), a.getPatientId(), p == null ? "" : p.getName(),
+                            a.getStartsAt(), a.getEndsAt(), a.getSeriesId() != null, a.getResponse(),
+                            priceOf(a, p), a.getPaidMethod());
+                })
                 .toList();
     }
 }

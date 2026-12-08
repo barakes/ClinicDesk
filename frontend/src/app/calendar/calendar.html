@@ -244,6 +244,33 @@
             </div>
           </form>
 
+          @if (isOver(p.appointment) || p.appointment.paidMethod) {
+            <div class="pay-box">
+              <p class="pay-title">
+                תשלום
+                @if (p.appointment.price != null) {
+                  <span class="ltr">{{ shekels(p.appointment.price) }}</span>
+                }
+              </p>
+              @if (p.appointment.paidMethod) {
+                <p class="paid-line">
+                  ✓ שולם ב{{ methodName(p.appointment.paidMethod) }}
+                  <button type="button" class="link" (click)="unpay()" [disabled]="busy()">
+                    לא שולם
+                  </button>
+                </p>
+              } @else {
+                <div class="actions wrap" role="group" aria-label="איך שולם">
+                  @for (m of methods; track m.id) {
+                    <button type="button" class="button" (click)="pay(m.id)" [disabled]="busy()">
+                      {{ m.name }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+
           <div class="cancel-box">
             @if (!p.confirmCancel) {
               <button type="button" class="button danger" (click)="set('confirmCancel', true)">

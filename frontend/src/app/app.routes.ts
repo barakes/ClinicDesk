@@ -26,6 +26,12 @@ export const routes: Routes = [
     loadComponent: () => import('./reminders/reminders').then((m) => m.RemindersPage),
     title: 'תזכורות · ClinicDesk',
   },
+  {
+    path: 'payments',
+    canActivate: [signedIn],
+    loadComponent: () => import('./payments/payments').then((m) => m.PaymentsPage),
+    title: 'תשלומים · ClinicDesk',
+  },
   // The patient's page from the link in a reminder: open to anyone with the link, no sign-in.
   {
     path: 'c/:token',

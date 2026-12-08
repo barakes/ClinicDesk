@@ -54,6 +54,17 @@ public class Appointment {
     @Column(name = "responded_at")
     private Instant respondedAt;
 
+    /** This session's price when it differs from the patient's usual one; once paid, what was paid. */
+    @Column
+    private Integer price;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
+    /** bit, cash, transfer or other. */
+    @Column(name = "paid_method", length = 10)
+    private String paidMethod;
+
     protected Appointment() {
     }
 
@@ -80,6 +91,17 @@ public class Appointment {
     public void answer(String response, Instant at) {
         this.response = response;
         this.respondedAt = at;
+    }
+
+    public void pay(Integer price, String method, Instant at) {
+        this.price = price;
+        this.paidMethod = method;
+        this.paidAt = at;
+    }
+
+    public void unpay() {
+        this.paidMethod = null;
+        this.paidAt = null;
     }
 
     public void markReminded(Instant at) {
@@ -124,5 +146,17 @@ public class Appointment {
 
     public String getResponse() {
         return response;
+    }
+
+    public Integer getPrice() {
+        return price;
+    }
+
+    public Instant getPaidAt() {
+        return paidAt;
+    }
+
+    public String getPaidMethod() {
+        return paidMethod;
     }
 }

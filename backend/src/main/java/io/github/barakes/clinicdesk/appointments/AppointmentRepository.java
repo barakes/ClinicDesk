@@ -27,6 +27,20 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
               and a.startsAt < :end and a.endsAt > :start and a.id <> :except""")
     boolean overlaps(Long therapistId, Instant start, Instant end, Long except);
 
+    /** Booked sessions that ended before `now` and aren't paid: what patients still owe. */
+    @Query("""
+            select a from Appointment a
+            where a.therapistId = :therapistId and a.status = 'booked' and a.paidAt is null and a.endsAt <= :now
+            order by a.startsAt""")
+    List<Appointment> findUnpaid(Long therapistId, Instant now);
+
+    /** Sessions paid in [from, to), by when they were paid. */
+    @Query("""
+            select a from Appointment a
+            where a.therapistId = :therapistId and a.paidAt >= :from and a.paidAt < :to
+            order by a.paidAt""")
+    List<Appointment> findPaid(Long therapistId, Instant from, Instant to);
+
     /** The rest of a weekly session, from one appointment on. */
     @Query("""
             select a from Appointment a

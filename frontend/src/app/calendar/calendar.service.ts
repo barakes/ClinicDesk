@@ -12,6 +12,10 @@ export interface Appointment {
   weekly: boolean;
   /** The patient's answer through the reminder's link. */
   response: 'coming' | 'cancel' | null;
+  /** This session's price, or the patient's usual one. */
+  price: number | null;
+  /** How it was paid, or null. */
+  paidMethod: 'bit' | 'cash' | 'transfer' | 'other' | null;
 }
 
 @Injectable({ providedIn: 'root' })

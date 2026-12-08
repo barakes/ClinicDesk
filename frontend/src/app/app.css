@@ -54,10 +54,10 @@ nav a.here {
   }
 
   .brand {
-    font-size: 17px;
+    display: none;
   }
 
   nav a {
-    padding: 6px 8px;
+    padding: 6px 7px;
   }
 }

@@ -1,0 +1,59 @@
+.answer {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.card {
+  width: min(420px, 100%);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--muted);
+}
+
+h1 {
+  font-size: 24px;
+}
+
+p {
+  margin: 0;
+}
+
+.said {
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.said.coming {
+  color: var(--accent);
+}
+
+.said.cancel {
+  color: var(--danger);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.choices .button {
+  min-height: 52px;
+  font-size: 18px;
+}
+
+.choices .button[aria-pressed='true'] {
+  outline: 3px solid var(--focus);
+}

@@ -35,8 +35,9 @@ public class AppointmentService {
     /** Weekly sessions repeat on the same clock time in Israel, also across the change to and from summer time. */
     public static final ZoneId ISRAEL = ZoneId.of("Asia/Jerusalem");
 
+    /** response: the patient's answer through the reminder's link ("coming", "cancel"), or null. */
     public record AppointmentView(Long id, Long patientId, String patientName, Instant startsAt, Instant endsAt,
-                                  boolean weekly) {
+                                  boolean weekly, String response) {
     }
 
     /** The answer when a time is taken: which of the asked times are. */
@@ -177,7 +178,7 @@ public class AppointmentService {
                 .collect(Collectors.toMap(Patient::getId, Patient::getName, (a, b) -> a));
         return list.stream()
                 .map(a -> new AppointmentView(a.getId(), a.getPatientId(), names.getOrDefault(a.getPatientId(), ""),
-                        a.getStartsAt(), a.getEndsAt(), a.getSeriesId() != null))
+                        a.getStartsAt(), a.getEndsAt(), a.getSeriesId() != null, a.getResponse()))
                 .toList();
     }
 }

@@ -178,6 +178,33 @@
   opacity: 0.85;
 }
 
+.session .answer {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 2px;
+  font-weight: 700;
+}
+
+/* The patient asked to cancel: still in the calendar until the therapist decides. */
+.session.asked-cancel {
+  background: var(--card);
+  color: var(--danger);
+  border: 2px dashed var(--danger);
+}
+
+.answer-line {
+  margin: 0;
+  font-weight: 600;
+}
+
+.answer-line.coming {
+  color: var(--accent);
+}
+
+.answer-line.cancel {
+  color: var(--danger);
+}
+
 .panel {
   background: var(--card);
   border: 1px solid var(--accent);

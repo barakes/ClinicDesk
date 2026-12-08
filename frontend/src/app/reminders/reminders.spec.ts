@@ -9,7 +9,7 @@ import { RemindersPage } from './reminders';
 const day = nextWorkday(new Date());
 const at = (h: number) =>
   new Date(day.getFullYear(), day.getMonth(), day.getDate(), h).toISOString();
-const text = 'היי {שם}, נתראה {יום} ב־{שעה}';
+const text = 'היי {שם}, נתראה {יום} ב־{שעה}. {קישור}';
 
 describe('the reminders page', () => {
   let http: HttpTestingController;
@@ -43,6 +43,8 @@ describe('the reminders page', () => {
         startsAt: at(9),
         endsAt: at(10),
         remindedAt: null,
+        answerToken: '1.sig',
+        response: 'coming',
       },
       {
         id: 2,
@@ -51,13 +53,17 @@ describe('the reminders page', () => {
         startsAt: at(11),
         endsAt: at(12),
         remindedAt: at(8),
+        answerToken: '2.sig',
+        response: null,
       },
     ]);
     const link = page.querySelector<HTMLAnchorElement>('a.send')!;
     expect(link.href.startsWith('https://wa.me/972501234567?text=')).toBe(true);
     expect(decodeURIComponent(link.href.split('text=')[1])).toMatch(
-      /^היי נועה, נתראה (מחר|ביום ראשון) ב־09:00$/,
+      new RegExp(`^היי נועה, נתראה (מחר|ביום ראשון) ב־09:00\\. ${location.origin}/c/1\\.sig$`),
     );
+    // The patient's answer so far.
+    expect(page.querySelector('.answer.coming')!.textContent).toContain('אישור הגעה');
     expect(link.target).toBe('_blank');
     // One left, the other already sent.
     expect(page.querySelectorAll('a.send').length).toBe(1);
@@ -73,6 +79,8 @@ describe('the reminders page', () => {
         startsAt: at(9),
         endsAt: at(10),
         remindedAt: null,
+        answerToken: '1.sig',
+        response: null,
       },
     ]);
     const link = page.querySelector<HTMLAnchorElement>('a.send')!;

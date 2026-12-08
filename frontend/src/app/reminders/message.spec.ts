@@ -1,4 +1,4 @@
-import { dayWord, fillMessage, nextWorkday, whatsappLink } from './message';
+import { answerUrl, dayWord, fillMessage, nextWorkday, whatsappLink } from './message';
 
 const now = new Date(2026, 11, 8, 20, 0); // Tuesday evening
 
@@ -25,5 +25,20 @@ describe('a reminder', () => {
   it("is usually sent for tomorrow's sessions, and on Friday for Sunday's", () => {
     expect(nextWorkday(now)).toEqual(new Date(2026, 11, 9));
     expect(nextWorkday(new Date(2026, 11, 11, 12))).toEqual(new Date(2026, 11, 13)); // Friday → Sunday
+  });
+});
+
+describe('the link in a reminder', () => {
+  it('is put where the wording says, and leads to the patient page of this site', () => {
+    const text = 'נתראה {יום}. לאישור: {קישור}';
+    expect(
+      fillMessage(
+        text,
+        'נועה',
+        new Date(2026, 11, 9, 9),
+        now,
+        answerUrl('12.abc', 'https://clinic.example'),
+      ),
+    ).toBe('נתראה מחר. לאישור: https://clinic.example/c/12.abc');
   });
 });

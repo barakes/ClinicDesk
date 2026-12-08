@@ -204,3 +204,16 @@ code {
     justify-self: start;
   }
 }
+
+.answer {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.answer.coming {
+  color: var(--accent);
+}
+
+.answer.cancel {
+  color: var(--danger);
+}

@@ -440,7 +440,7 @@ class ApiTest {
 
         mvc.perform(as(token, get("/api/reminders?day=2026-12-14")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.text").value("היי {שם}, תזכורת לפגישה שלנו {יום}, {תאריך} בשעה {שעה}. נתראה!"))
+                .andExpect(jsonPath("$.text").value("היי {שם}, תזכורת לפגישה שלנו {יום}, {תאריך} בשעה {שעה}. לאישור הגעה או ביטול: {קישור}"))
                 .andExpect(jsonPath("$.sessions.length()").value(2))
                 .andExpect(jsonPath("$.sessions[0].id").value(Long.parseLong(b)))
                 .andExpect(jsonPath("$.sessions[0].patientName").value("נועה לוי"))
@@ -484,7 +484,7 @@ class ApiTest {
         // Blank: back to the default.
         mvc.perform(json(as(token, put("/api/reminders/text")), "{\"text\":\" \"}")).andExpect(status().isNoContent());
         mvc.perform(as(token, get("/api/reminders?day=2026-12-14")))
-                .andExpect(jsonPath("$.text").value("היי {שם}, תזכורת לפגישה שלנו {יום}, {תאריך} בשעה {שעה}. נתראה!"));
+                .andExpect(jsonPath("$.text").value("היי {שם}, תזכורת לפגישה שלנו {יום}, {תאריך} בשעה {שעה}. לאישור הגעה או ביטול: {קישור}"));
     }
 
     @Test
@@ -496,6 +496,92 @@ class ApiTest {
         mvc.perform(as(yossi, post("/api/appointments/" + session + "/reminded"))).andExpect(status().isNotFound());
         mvc.perform(as(yossi, delete("/api/appointments/" + session + "/reminded"))).andExpect(status().isNotFound());
         mvc.perform(as(dana, get("/api/reminders?day=not-a-day"))).andExpect(status().isBadRequest());
+    }
+
+    // --- the patient's answer, through the link in the reminder ---
+
+    private static final Pattern ANSWER_TOKEN = Pattern.compile("\"answerToken\":\"([^\"]+)\"");
+
+    private String answerLink(String token, String day) throws Exception {
+        String body = mvc.perform(as(token, get("/api/reminders?day=" + day))).andReturn().getResponse().getContentAsString();
+        return find(ANSWER_TOKEN, body);
+    }
+
+    @Test
+    void thePatientAnswersThroughTheLinkWithoutSigningIn() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה לוי");
+        book(token, noa, "2026-12-14T10:00:00+02:00", 50);
+        String link = answerLink(token, "2026-12-14");
+
+        // Only the time: no name, no phone.
+        String seen = mvc.perform(from(get("/api/answers/" + link)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startsAt").value("2026-12-14T08:00:00Z"))
+                .andExpect(jsonPath("$.status").value("booked"))
+                .andExpect(jsonPath("$.open").value(true))
+                .andExpect(jsonPath("$.response").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(!seen.contains("נועה") && !seen.contains("972"), seen);
+
+        mvc.perform(json(post("/api/answers/" + link), "{\"response\":\"cancel\"}")).andExpect(status().isNoContent());
+        // The therapist sees it, in the calendar and with the reminders; the session itself isn't cancelled.
+        mvc.perform(as(token, get(WEEK)))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].response").value("cancel"));
+        // A change of mind, before the session.
+        mvc.perform(json(post("/api/answers/" + link), "{\"response\":\"coming\"}")).andExpect(status().isNoContent());
+        mvc.perform(as(token, get("/api/reminders?day=2026-12-14"))).andExpect(jsonPath("$.sessions[0].response").value("coming"));
+
+        mvc.perform(json(post("/api/answers/" + link), "{\"response\":\"maybe\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aMovedSessionAsksAgain() throws Exception {
+        String token = signUp("dana@example.com");
+        String a = book(token, addPatient(token, "נועה"), "2026-12-14T10:00:00+02:00", 50);
+        String link = answerLink(token, "2026-12-14");
+        mvc.perform(json(post("/api/answers/" + link), "{\"response\":\"coming\"}")).andExpect(status().isNoContent());
+        mvc.perform(json(as(token, put("/api/appointments/" + a)), "{\"startsAt\":\"2026-12-14T12:00:00+02:00\",\"minutes\":50}"));
+        mvc.perform(from(get("/api/answers/" + link))).andExpect(jsonPath("$.response").isEmpty());
+    }
+
+    @Test
+    void aCancelledOrStartedSessionTakesNoAnswer() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        String a = book(token, noa, "2026-12-14T10:00:00+02:00", 50);
+        String link = answerLink(token, "2026-12-14");
+        mvc.perform(as(token, delete("/api/appointments/" + a)));
+        mvc.perform(from(get("/api/answers/" + link)))
+                .andExpect(jsonPath("$.status").value("cancelled"))
+                .andExpect(jsonPath("$.open").value(false));
+        mvc.perform(json(post("/api/answers/" + link), "{\"response\":\"coming\"}")).andExpect(status().isGone());
+
+        // Started a few minutes ago (Israel time, on a 5-minute mark): too late to answer.
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Jerusalem"));
+        java.time.ZonedDateTime started = now.withSecond(0).withNano(0).minusMinutes(now.getMinute() % 5 + 5);
+        book(token, noa, started.toOffsetDateTime().toString(), 60);
+        String startedLink = answerLink(token, started.toLocalDate().toString());
+        mvc.perform(from(get("/api/answers/" + startedLink))).andExpect(jsonPath("$.open").value(false));
+        mvc.perform(json(post("/api/answers/" + startedLink), "{\"response\":\"cancel\"}")).andExpect(status().isGone());
+
+        // Long over: the link shows nothing.
+        book(token, noa, "2026-01-05T10:00:00+02:00", 50);
+        mvc.perform(from(get("/api/answers/" + answerLink(token, "2026-01-05")))).andExpect(status().isGone());
+    }
+
+    @Test
+    void aWrongLinkIsA404AndGuessingIsStopped() throws Exception {
+        String token = signUp("dana@example.com");
+        book(token, addPatient(token, "נועה"), "2026-12-14T10:00:00+02:00", 50);
+        String link = answerLink(token, "2026-12-14");
+        String forged = (Long.parseLong(link.substring(0, link.indexOf('.'))) + 1) + link.substring(link.indexOf('.'));
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(from(get("/api/answers/" + forged))).andExpect(status().isNotFound());
+        }
+        // Even the right link waits now, from that address.
+        mvc.perform(from(get("/api/answers/" + link))).andExpect(status().isTooManyRequests());
     }
 
     // --- the page ---

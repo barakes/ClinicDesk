@@ -5,7 +5,7 @@ import { problemText } from '../core/auth';
 import { showPhone } from '../core/phone';
 import { WAKING, slowAfter } from '../core/slow';
 import { addDays, clock, dayTitle } from '../calendar/week';
-import { PLACEHOLDERS, fillMessage, nextWorkday, whatsappLink } from './message';
+import { PLACEHOLDERS, answerUrl, fillMessage, nextWorkday, whatsappLink } from './message';
 import { ReminderDay, ReminderSession, Reminders } from './reminders.service';
 
 /**
@@ -41,7 +41,13 @@ export class RemindersPage {
     const text = this.editingText() ?? this.data()?.text ?? '';
     const first = this.data()?.sessions[0];
     const at = first ? new Date(first.startsAt) : new Date(this.day().getTime() + 10 * 3600_000);
-    return fillMessage(text, first?.patientName ?? 'נועה', at, new Date());
+    return fillMessage(
+      text,
+      first?.patientName ?? 'נועה',
+      at,
+      new Date(),
+      answerUrl(first?.answerToken ?? '12.abc'),
+    );
   });
 
   constructor() {
@@ -79,7 +85,13 @@ export class RemindersPage {
   protected link(s: ReminderSession) {
     return whatsappLink(
       s.phone,
-      fillMessage(this.data()!.text, s.patientName, new Date(s.startsAt), new Date()),
+      fillMessage(
+        this.data()!.text,
+        s.patientName,
+        new Date(s.startsAt),
+        new Date(),
+        answerUrl(s.answerToken),
+      ),
     );
   }
 

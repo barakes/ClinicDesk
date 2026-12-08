@@ -1,4 +1,4 @@
-@if (auth.signedIn()) {
+@if (auth.signedIn() && !forPatient()) {
   <header class="bar">
     <a class="brand" routerLink="/calendar">ClinicDesk</a>
     <nav aria-label="ראשי">

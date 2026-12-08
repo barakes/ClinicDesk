@@ -22,7 +22,11 @@ export const PLACEHOLDERS = [
   { key: '{יום}', what: '"מחר", "היום" או "ביום שני"' },
   { key: '{תאריך}', what: '"14 בדצמבר"' },
   { key: '{שעה}', what: '"10:00"' },
+  { key: '{קישור}', what: 'קישור לאישור הגעה או ביטול' },
 ];
+
+/** The patient's page for answering, on this site. */
+export const answerUrl = (token: string, origin = location.origin) => `${origin}/c/${token}`;
 
 /** "מחר" / "היום" / "ביום שני": how the day is said, seen from `now`. */
 export function dayWord(at: Date, now: Date): string {
@@ -32,13 +36,20 @@ export function dayWord(at: Date, now: Date): string {
 }
 
 /** The reminder for one session: the therapist's wording, with its placeholders filled. */
-export function fillMessage(text: string, patientName: string, startsAt: Date, now: Date): string {
+export function fillMessage(
+  text: string,
+  patientName: string,
+  startsAt: Date,
+  now: Date,
+  link = '',
+): string {
   const first = patientName.trim().split(/\s+/)[0] ?? '';
   return text
     .replaceAll('{שם}', first)
     .replaceAll('{יום}', dayWord(startsAt, now))
     .replaceAll('{תאריך}', `${startsAt.getDate()} ב${MONTHS[startsAt.getMonth()]}`)
-    .replaceAll('{שעה}', clock(startsAt));
+    .replaceAll('{שעה}', clock(startsAt))
+    .replaceAll('{קישור}', link);
 }
 
 /** A link that opens WhatsApp (the app, or WhatsApp Web) on a chat with this number, the message already typed. */

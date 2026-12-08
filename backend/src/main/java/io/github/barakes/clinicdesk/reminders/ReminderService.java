@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.barakes.clinicdesk.Errors;
+import io.github.barakes.clinicdesk.answers.AnswerLinks;
 import io.github.barakes.clinicdesk.appointments.Appointment;
 import io.github.barakes.clinicdesk.appointments.AppointmentRepository;
 import io.github.barakes.clinicdesk.appointments.AppointmentService;
@@ -28,12 +29,17 @@ import io.github.barakes.clinicdesk.patients.PatientRepository;
 @Service
 public class ReminderService {
 
-    /** Placeholders the page fills: {שם} the first name, {יום} the day, {תאריך} the date, {שעה} the hour. */
-    public static final String DEFAULT_TEXT = "היי {שם}, תזכורת לפגישה שלנו {יום}, {תאריך} בשעה {שעה}. נתראה!";
+    /**
+     * Placeholders the page fills: {שם} the first name, {יום} the day, {תאריך} the date, {שעה} the hour,
+     * {קישור} the link where the patient says they're coming or can't.
+     */
+    public static final String DEFAULT_TEXT =
+            "היי {שם}, תזכורת לפגישה שלנו {יום}, {תאריך} בשעה {שעה}. לאישור הגעה או ביטול: {קישור}";
     static final int MAX_TEXT = 500;
 
+    /** answerToken: for the patient's link ({קישור}); response: their answer so far, or null. */
     public record Session(Long id, String patientName, String phone, Instant startsAt, Instant endsAt,
-                          Instant remindedAt) {
+                          Instant remindedAt, String answerToken, String response) {
     }
 
     public record Day(String text, List<Session> sessions) {
@@ -42,10 +48,13 @@ public class ReminderService {
     private final AppointmentRepository appointments;
     private final PatientRepository patients;
     private final JdbcClient jdbc;
+    private final AnswerLinks links;
 
-    public ReminderService(AppointmentRepository appointments, PatientRepository patients, DataSource dataSource) {
+    public ReminderService(AppointmentRepository appointments, PatientRepository patients, DataSource dataSource,
+                           AnswerLinks links) {
         this.appointments = appointments;
         this.patients = patients;
+        this.links = links;
         this.jdbc = JdbcClient.create(dataSource);
     }
 
@@ -64,7 +73,8 @@ public class ReminderService {
                 .filter(a -> byId.containsKey(a.getPatientId()))
                 .map(a -> {
                     Patient p = byId.get(a.getPatientId());
-                    return new Session(a.getId(), p.getName(), p.getPhone(), a.getStartsAt(), a.getEndsAt(), a.getRemindedAt());
+                    return new Session(a.getId(), p.getName(), p.getPhone(), a.getStartsAt(), a.getEndsAt(),
+                            a.getRemindedAt(), links.tokenFor(a.getId()), a.getResponse());
                 })
                 .toList();
         return new Day(text(therapistId), sessions);

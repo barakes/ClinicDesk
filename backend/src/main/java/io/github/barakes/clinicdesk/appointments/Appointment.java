@@ -47,6 +47,13 @@ public class Appointment {
     @Column(name = "reminded_at")
     private Instant remindedAt;
 
+    /** The patient's answer through the link in the reminder: "coming" or "cancel"; empty until then. */
+    @Column(length = 10)
+    private String response;
+
+    @Column(name = "responded_at")
+    private Instant respondedAt;
+
     protected Appointment() {
     }
 
@@ -61,10 +68,18 @@ public class Appointment {
 
     public void moveTo(Instant startsAt, Instant endsAt) {
         if (!startsAt.equals(this.startsAt)) {
+            // A new time: the old reminder and the patient's answer were about the old one.
             this.remindedAt = null;
+            this.response = null;
+            this.respondedAt = null;
         }
         this.startsAt = startsAt;
         this.endsAt = endsAt;
+    }
+
+    public void answer(String response, Instant at) {
+        this.response = response;
+        this.respondedAt = at;
     }
 
     public void markReminded(Instant at) {
@@ -105,5 +120,9 @@ public class Appointment {
 
     public Instant getRemindedAt() {
         return remindedAt;
+    }
+
+    public String getResponse() {
+        return response;
     }
 }

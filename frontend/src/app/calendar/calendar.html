@@ -69,6 +69,7 @@
               <button
                 type="button"
                 class="session"
+                [class.asked-cancel]="p.appointment.response === 'cancel'"
                 [class.chosen]="
                   panel()?.kind === 'details' && $any(panel()).appointment.id === p.appointment.id
                 "
@@ -80,6 +81,11 @@
                 <span class="when ltr">{{ p.label }}</span>
                 @if (p.appointment.weekly) {
                   <span class="weekly" title="פגישה קבועה, כל שבוע">↻</span>
+                }
+                @if (p.appointment.response === 'coming') {
+                  <span class="answer" title="המטופל/ת אישר/ה הגעה">✓</span>
+                } @else if (p.appointment.response === 'cancel') {
+                  <span class="answer" title="המטופל/ת ביקש/ה לבטל">✗</span>
                 }
               </button>
             }
@@ -180,6 +186,13 @@
           <h2>{{ p.appointment.patientName }}</h2>
           @if (p.appointment.weekly) {
             <p class="hint">פגישה קבועה, כל שבוע.</p>
+          }
+          @if (p.appointment.response === 'coming') {
+            <p class="answer-line coming">✓ אישר/ה הגעה דרך הקישור בתזכורת.</p>
+          } @else if (p.appointment.response === 'cancel') {
+            <p class="answer-line cancel">
+              ✗ ביקש/ה לבטל דרך הקישור בתזכורת. הפגישה עדיין ביומן, עד שמבטלים אותה כאן.
+            </p>
           }
           <form (ngSubmit)="move()">
             <div class="row2">

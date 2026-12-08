@@ -23,3 +23,7 @@ limits:
 app:
   # The page's address, the only other site allowed to call this API from a browser.
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
+
+links:
+  # Signs the links in reminders (see AnswerLinks). On Render: a long random LINK_SECRET, never in this file.
+  secret: ${LINK_SECRET:}

@@ -10,6 +10,9 @@ export interface ReminderSession {
   startsAt: string;
   endsAt: string;
   remindedAt: string | null;
+  /** For the patient's link, /c/{answerToken}. */
+  answerToken: string;
+  response: 'coming' | 'cancel' | null;
 }
 
 export interface ReminderDay {

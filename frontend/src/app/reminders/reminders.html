@@ -41,6 +41,11 @@
             <div class="who">
               <span class="name">{{ s.patientName }}</span>
               <span class="phone ltr">{{ showPhone(s.phone) }}</span>
+              @if (s.response === 'coming') {
+                <span class="answer coming">✓ אישור הגעה</span>
+              } @else if (s.response === 'cancel') {
+                <span class="answer cancel">✗ ביקשו לבטל</span>
+              }
             </div>
             @if (s.remindedAt) {
               <span class="sent"

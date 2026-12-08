@@ -10,6 +10,8 @@ export interface Appointment {
   startsAt: string;
   endsAt: string;
   weekly: boolean;
+  /** The patient's answer through the reminder's link. */
+  response: 'coming' | 'cancel' | null;
 }
 
 @Injectable({ providedIn: 'root' })

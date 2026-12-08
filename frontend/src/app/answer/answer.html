@@ -1,0 +1,74 @@
+<main class="answer">
+  <section class="card">
+    @switch (state()) {
+      @case ('loading') {
+        <p class="hint">טוען...</p>
+        @if (slow()) {
+          <p class="hint" role="status">{{ waking }}</p>
+        }
+      }
+      @case ('notFound') {
+        <h1>הקישור לא נמצא</h1>
+        <p>כדאי לבדוק שהקישור הועתק במלואו, או לפנות ישירות למטפל/ת.</p>
+      }
+      @case ('over') {
+        <h1>הפגישה כבר עברה</h1>
+        <p>הקישור הזה כבר לא בתוקף.</p>
+      }
+      @case ('error') {
+        <h1>משהו השתבש</h1>
+        <p>כדאי לנסות שוב בעוד כמה דקות.</p>
+      }
+      @case ('ready') {
+        @if (seen(); as s) {
+          <p class="kicker">מועד הפגישה</p>
+          <h1>{{ when() }}</h1>
+
+          @if (s.status === 'cancelled') {
+            <p class="said">הפגישה הזו בוטלה.</p>
+          } @else {
+            @if (s.response === 'coming') {
+              <p class="said coming" role="status">ההגעה אושרה. נתראה!</p>
+            } @else if (s.response === 'cancel') {
+              <p class="said cancel" role="status">הבקשה לבטל נשלחה למטפל/ת.</p>
+            }
+
+            @if (s.open) {
+              <div class="choices">
+                <button
+                  type="button"
+                  class="button main"
+                  (click)="answer('coming')"
+                  [disabled]="busy()"
+                  [attr.aria-pressed]="s.response === 'coming'"
+                >
+                  אגיע
+                </button>
+                <button
+                  type="button"
+                  class="button"
+                  (click)="answer('cancel')"
+                  [disabled]="busy()"
+                  [attr.aria-pressed]="s.response === 'cancel'"
+                >
+                  לא אוכל להגיע
+                </button>
+              </div>
+              @if (s.response) {
+                <p class="hint">אפשר לשנות את התשובה עד תחילת הפגישה.</p>
+              }
+            } @else if (!s.response) {
+              <p class="hint">כבר אי אפשר לענות דרך הקישור. אפשר לפנות ישירות למטפל/ת.</p>
+            }
+            @if (failed()) {
+              <p class="problem" role="alert">התשובה לא נשלחה. כדאי לנסות שוב.</p>
+            }
+            @if (slow()) {
+              <p class="hint" role="status">{{ waking }}</p>
+            }
+          }
+        }
+      }
+    }
+  </section>
+</main>

@@ -428,6 +428,76 @@ class ApiTest {
         assertEquals(0, appointments.count());
     }
 
+    // --- reminders ---
+
+    @Test
+    void theDaysRemindersWithPhonesAndWhoWasReminded() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה לוי");
+        String a = book(token, noa, "2026-12-14T23:30:00+02:00", 20); // late on Monday, Israel time
+        String b = book(token, noa, "2026-12-14T09:00:00+02:00", 50);
+        book(token, noa, "2026-12-15T00:00:00+02:00", 50); // already Tuesday
+
+        mvc.perform(as(token, get("/api/reminders?day=2026-12-14")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value("היי {שם}, תזכורת לפגישה שלנו {יום}, {תאריך} בשעה {שעה}. נתראה!"))
+                .andExpect(jsonPath("$.sessions.length()").value(2))
+                .andExpect(jsonPath("$.sessions[0].id").value(Long.parseLong(b)))
+                .andExpect(jsonPath("$.sessions[0].patientName").value("נועה לוי"))
+                .andExpect(jsonPath("$.sessions[0].phone").value("972501234567"))
+                .andExpect(jsonPath("$.sessions[0].remindedAt").isEmpty());
+
+        mvc.perform(as(token, post("/api/appointments/" + a + "/reminded")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.remindedAt").isNotEmpty());
+        mvc.perform(as(token, get("/api/reminders?day=2026-12-14")))
+                .andExpect(jsonPath("$.sessions[1].remindedAt").isNotEmpty());
+
+        // Sent by mistake: undone.
+        mvc.perform(as(token, delete("/api/appointments/" + a + "/reminded"))).andExpect(status().isNoContent());
+        mvc.perform(as(token, get("/api/reminders?day=2026-12-14")))
+                .andExpect(jsonPath("$.sessions[1].remindedAt").isEmpty());
+    }
+
+    @Test
+    void movingASessionMeansItsReminderIsDueAgain() throws Exception {
+        String token = signUp("dana@example.com");
+        String noa = addPatient(token, "נועה");
+        String a = book(token, noa, "2026-12-14T10:00:00+02:00", 50);
+        mvc.perform(as(token, post("/api/appointments/" + a + "/reminded"))).andExpect(status().isOk());
+        // Only longer: still the same time, the reminder still holds.
+        mvc.perform(json(as(token, put("/api/appointments/" + a)), "{\"startsAt\":\"2026-12-14T10:00:00+02:00\",\"minutes\":60}"));
+        mvc.perform(as(token, get("/api/reminders?day=2026-12-14"))).andExpect(jsonPath("$.sessions[0].remindedAt").isNotEmpty());
+        mvc.perform(json(as(token, put("/api/appointments/" + a)), "{\"startsAt\":\"2026-12-14T11:00:00+02:00\",\"minutes\":60}"));
+        mvc.perform(as(token, get("/api/reminders?day=2026-12-14"))).andExpect(jsonPath("$.sessions[0].remindedAt").isEmpty());
+    }
+
+    @Test
+    void theTherapistsOwnWording() throws Exception {
+        String token = signUp("dana@example.com");
+        mvc.perform(json(as(token, put("/api/reminders/text")), "{\"text\":\"  שלום {שם}, מחכה לך מחר ב־{שעה}  \"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(as(token, get("/api/reminders?day=2026-12-14")))
+                .andExpect(jsonPath("$.text").value("שלום {שם}, מחכה לך מחר ב־{שעה}"));
+        mvc.perform(json(as(token, put("/api/reminders/text")), "{\"text\":\"" + "א".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest());
+        // Blank: back to the default.
+        mvc.perform(json(as(token, put("/api/reminders/text")), "{\"text\":\" \"}")).andExpect(status().isNoContent());
+        mvc.perform(as(token, get("/api/reminders?day=2026-12-14")))
+                .andExpect(jsonPath("$.text").value("היי {שם}, תזכורת לפגישה שלנו {יום}, {תאריך} בשעה {שעה}. נתראה!"));
+    }
+
+    @Test
+    void remindersAreOnlyForTheTherapistsOwnSessions() throws Exception {
+        String dana = signUp("dana@example.com");
+        String yossi = signUp("yossi@example.com");
+        String session = book(dana, addPatient(dana, "נועה"), "2026-12-14T10:00:00+02:00", 50);
+        mvc.perform(as(yossi, get("/api/reminders?day=2026-12-14"))).andExpect(jsonPath("$.sessions.length()").value(0));
+        mvc.perform(as(yossi, post("/api/appointments/" + session + "/reminded"))).andExpect(status().isNotFound());
+        mvc.perform(as(yossi, delete("/api/appointments/" + session + "/reminded"))).andExpect(status().isNotFound());
+        mvc.perform(as(dana, get("/api/reminders?day=not-a-day"))).andExpect(status().isBadRequest());
+    }
+
     // --- the page ---
 
     @Test

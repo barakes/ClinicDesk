@@ -20,6 +20,12 @@ export const routes: Routes = [
     loadComponent: () => import('./calendar/calendar').then((m) => m.CalendarPage),
     title: 'יומן · ClinicDesk',
   },
+  {
+    path: 'reminders',
+    canActivate: [signedIn],
+    loadComponent: () => import('./reminders/reminders').then((m) => m.RemindersPage),
+    title: 'תזכורות · ClinicDesk',
+  },
   { path: '', pathMatch: 'full', redirectTo: 'calendar' },
   { path: '**', redirectTo: 'calendar' },
 ];

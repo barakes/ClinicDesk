@@ -1,0 +1,105 @@
+<section class="page" aria-labelledby="reminders-title">
+  <header class="top">
+    <div>
+      <p class="kicker">תזכורות לפגישות של</p>
+      <h1 id="reminders-title">{{ title() }}</h1>
+    </div>
+    <div class="nav" role="group" aria-label="מעבר בין ימים">
+      <button type="button" class="button" (click)="go(-1)" aria-label="היום הקודם">→</button>
+      <button type="button" class="button" (click)="go(1)" aria-label="היום הבא">←</button>
+    </div>
+  </header>
+
+  @if (slow()) {
+    <p class="hint" role="status">{{ waking }}</p>
+  }
+  @if (problem()) {
+    <p class="problem" role="alert">
+      {{ problem() }}
+      <button type="button" class="link" (click)="load()">לנסות שוב</button>
+    </p>
+  }
+
+  @if (data(); as d) {
+    @if (d.sessions.length === 0) {
+      <div class="empty">
+        <p>אין פגישות ביום הזה.</p>
+        <p class="hint">פגישות קובעים ב<a routerLink="/calendar">יומן</a>.</p>
+      </div>
+    } @else {
+      <p class="status" role="status">
+        @if (left() === 0) {
+          כל התזכורות נשלחו.
+        } @else {
+          נשארו {{ left() }} מתוך {{ d.sessions.length }}.
+        }
+      </p>
+      <ul class="list">
+        @for (s of d.sessions; track s.id) {
+          <li class="row" [class.done]="s.remindedAt">
+            <span class="time ltr">{{ time(s) }}</span>
+            <div class="who">
+              <span class="name">{{ s.patientName }}</span>
+              <span class="phone ltr">{{ showPhone(s.phone) }}</span>
+            </div>
+            @if (s.remindedAt) {
+              <span class="sent"
+                >נשלחה ב־<span class="ltr">{{ sentAt(s) }}</span></span
+              >
+              <button type="button" class="link" (click)="markNotSent(s)">לא נשלחה</button>
+            } @else {
+              <a
+                class="button main send"
+                [href]="link(s)"
+                target="_blank"
+                rel="noopener"
+                (click)="markSent(s)"
+                [attr.aria-label]="'שליחת תזכורת בוואטסאפ ל' + s.patientName"
+                >שליחה בוואטסאפ</a
+              >
+            }
+          </li>
+        }
+      </ul>
+      <p class="hint small">הכפתור פותח את הוואטסאפ שלך עם ההודעה מוכנה. נשאר רק ללחוץ "שלח" שם.</p>
+    }
+
+    <details class="wording" (toggle)="editingText.set(null)">
+      <summary>נוסח ההודעה</summary>
+      <div class="field">
+        <label for="text">ההודעה</label>
+        <textarea
+          id="text"
+          rows="3"
+          maxlength="500"
+          [ngModel]="editingText() ?? d.text"
+          (ngModelChange)="editingText.set($event)"
+        ></textarea>
+      </div>
+      <ul class="keys">
+        @for (p of placeholders; track p.key) {
+          <li>
+            <code>{{ p.key }}</code> {{ p.what }}
+          </li>
+        }
+      </ul>
+      <p class="preview-label">כך היא תיראה:</p>
+      <p class="preview">{{ preview() }}</p>
+      <div class="actions">
+        <button
+          type="button"
+          class="button main"
+          (click)="saveText()"
+          [disabled]="savingText() || editingText() === null"
+        >
+          שמירת הנוסח
+        </button>
+        <button type="button" class="button" (click)="saveText(true)" [disabled]="savingText()">
+          חזרה לנוסח הרגיל
+        </button>
+      </div>
+    </details>
+  } @else if (!problem()) {
+    <p class="hint">טוען...</p>
+  }
+</section>

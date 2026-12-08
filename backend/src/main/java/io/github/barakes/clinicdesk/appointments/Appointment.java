@@ -43,6 +43,10 @@ public class Appointment {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** When its reminder was sent; cleared when the session moves (the reminder said the old time). */
+    @Column(name = "reminded_at")
+    private Instant remindedAt;
+
     protected Appointment() {
     }
 
@@ -56,8 +60,15 @@ public class Appointment {
     }
 
     public void moveTo(Instant startsAt, Instant endsAt) {
+        if (!startsAt.equals(this.startsAt)) {
+            this.remindedAt = null;
+        }
         this.startsAt = startsAt;
         this.endsAt = endsAt;
+    }
+
+    public void markReminded(Instant at) {
+        this.remindedAt = at;
     }
 
     public void cancel() {
@@ -90,5 +101,9 @@ public class Appointment {
 
     public String getStatus() {
         return status;
+    }
+
+    public Instant getRemindedAt() {
+        return remindedAt;
     }
 }

@@ -33,7 +33,7 @@ public class AppointmentService {
     /** At most this much calendar in one request. */
     static final Duration MAX_RANGE = Duration.ofDays(62);
     /** Weekly sessions repeat on the same clock time in Israel, also across the change to and from summer time. */
-    static final ZoneId ISRAEL = ZoneId.of("Asia/Jerusalem");
+    public static final ZoneId ISRAEL = ZoneId.of("Asia/Jerusalem");
 
     public record AppointmentView(Long id, Long patientId, String patientName, Instant startsAt, Instant endsAt,
                                   boolean weekly) {
@@ -129,7 +129,15 @@ public class AppointmentService {
         return toCancel.size();
     }
 
-    private Appointment booked(Long therapistId, Long id) {
+    /** Marks that the reminder was sent (or, with null, that it wasn't after all). */
+    @Transactional
+    public Instant markReminded(Long therapistId, Long id, boolean sent) {
+        Appointment appointment = booked(therapistId, id);
+        appointment.markReminded(sent ? clock.instant() : null);
+        return appointment.getRemindedAt();
+    }
+
+    Appointment booked(Long therapistId, Long id) {
         Appointment appointment = appointments.findByIdAndTherapistId(id, therapistId).orElseThrow(Errors.NotFound::new);
         if (!Appointment.BOOKED.equals(appointment.getStatus())) {
             throw new Errors.NotFound();

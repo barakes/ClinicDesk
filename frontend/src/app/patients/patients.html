@@ -1,0 +1,148 @@
+<section class="page" aria-labelledby="patients-title">
+  <header class="top">
+    <h1 id="patients-title">מטופלים</h1>
+    @if (patients()) {
+      <span class="count">{{ patients()!.length }}</span>
+    }
+    <button
+      type="button"
+      class="button main"
+      (click)="startAdding()"
+      [disabled]="editing() !== null"
+    >
+      + מטופל חדש
+    </button>
+  </header>
+
+  @if (editing(); as e) {
+    <form
+      class="editor"
+      (ngSubmit)="save()"
+      [attr.aria-label]="e.id === null ? 'מטופל חדש' : 'עריכת ' + e.name"
+    >
+      <h2>{{ e.id === null ? 'מטופל חדש' : 'עריכת פרטים' }}</h2>
+      <div class="fields">
+        <div class="field">
+          <label for="p-name">שם</label>
+          <input
+            id="p-name"
+            name="name"
+            autocomplete="off"
+            maxlength="60"
+            [ngModel]="e.name"
+            (ngModelChange)="update('name', $event)"
+          />
+        </div>
+        <div class="field">
+          <label for="p-phone">טלפון</label>
+          <input
+            id="p-phone"
+            name="phone"
+            type="tel"
+            class="ltr"
+            autocomplete="off"
+            placeholder="050-1234567"
+            [ngModel]="e.phone"
+            (ngModelChange)="update('phone', $event)"
+          />
+          <span class="note">לתזכורות בוואטסאפ</span>
+        </div>
+        <div class="field">
+          <label for="p-price">מחיר לפגישה (₪)</label>
+          <input
+            id="p-price"
+            name="price"
+            inputmode="numeric"
+            class="ltr"
+            autocomplete="off"
+            [ngModel]="e.price"
+            (ngModelChange)="update('price', $event)"
+          />
+          <span class="note">לא חובה</span>
+        </div>
+      </div>
+      @if (problem()) {
+        <p class="problem" role="alert">{{ problem() }}</p>
+      }
+      <div class="actions">
+        <button type="submit" class="button main" [disabled]="busy()">שמירה</button>
+        <button type="button" class="button" (click)="cancel()">ביטול</button>
+      </div>
+    </form>
+  }
+
+  @if (slow()) {
+    <p class="hint" role="status">{{ waking }}</p>
+  }
+
+  @if (loadProblem()) {
+    <p class="problem" role="alert">
+      {{ loadProblem() }}
+      <button type="button" class="link" (click)="load()">לנסות שוב</button>
+    </p>
+  } @else if (loading()) {
+    <p class="hint">טוען...</p>
+  } @else if (patients()!.length === 0) {
+    <div class="empty">
+      <p>עוד אין מטופלים.</p>
+      <p class="hint">מוסיפים מטופל עם שם וטלפון, ואז אפשר לקבוע לו פגישות ולשלוח תזכורות.</p>
+    </div>
+  } @else {
+    <div class="search field">
+      <label for="search">חיפוש</label>
+      <input
+        id="search"
+        type="search"
+        placeholder="שם או טלפון"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+    </div>
+
+    <ul class="list">
+      @for (p of shown(); track p.id) {
+        <li class="row">
+          <div class="who">
+            <span class="name">{{ p.name }}</span>
+            <span class="phone ltr">{{ showPhone(p.phone) }}</span>
+          </div>
+          <span class="price">
+            @if (p.sessionPrice !== null) {
+              <span class="ltr">{{ p.sessionPrice }} ₪</span>
+            }
+          </span>
+          @if (confirmDelete() === p.id) {
+            <div class="confirm" role="group" [attr.aria-label]="'מחיקת ' + p.name">
+              <span>למחוק את {{ p.name }}?</span>
+              <button type="button" class="button danger" (click)="remove(p)" [disabled]="busy()">
+                מחיקה
+              </button>
+              <button type="button" class="button" (click)="confirmDelete.set(null)">לא</button>
+            </div>
+          } @else {
+            <div class="row-actions">
+              <button
+                type="button"
+                class="button"
+                (click)="startEditing(p)"
+                [attr.aria-label]="'עריכת ' + p.name"
+              >
+                עריכה
+              </button>
+              <button
+                type="button"
+                class="button"
+                (click)="confirmDelete.set(p.id)"
+                [attr.aria-label]="'מחיקת ' + p.name"
+              >
+                מחיקה
+              </button>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="hint">אין מטופל שמתאים לחיפוש.</li>
+      }
+    </ul>
+  }
+</section>

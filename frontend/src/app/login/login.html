@@ -1,0 +1,52 @@
+<main class="login">
+  <section class="card" aria-labelledby="login-title">
+    <p class="brand">ClinicDesk</p>
+    <h1 id="login-title">{{ mode() === 'in' ? 'כניסה' : 'פתיחת חשבון' }}</h1>
+    <p class="hint">יומן, תזכורות ותשלומים, בלי שום מידע טיפולי.</p>
+
+    <form (ngSubmit)="submit()">
+      <div class="field">
+        <label for="email">מייל</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          class="ltr"
+          autocomplete="email"
+          required
+          [(ngModel)]="email"
+        />
+      </div>
+      <div class="field">
+        <label for="password">סיסמה</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          class="ltr"
+          [attr.autocomplete]="mode() === 'in' ? 'current-password' : 'new-password'"
+          required
+          [(ngModel)]="password"
+        />
+        @if (mode() === 'up') {
+          <span class="note">8 תווים לפחות</span>
+        }
+      </div>
+
+      @if (problem()) {
+        <p class="problem" role="alert">{{ problem() }}</p>
+      }
+      @if (slow()) {
+        <p class="hint" role="status">{{ waking }}</p>
+      }
+
+      <button type="submit" class="button main" [disabled]="busy()">
+        {{ mode() === 'in' ? 'כניסה' : 'פתיחת חשבון' }}
+      </button>
+    </form>
+
+    <button type="button" class="switch" (click)="switchMode()">
+      {{ mode() === 'in' ? 'אין לך חשבון? פתיחת חשבון' : 'כבר יש לך חשבון? כניסה' }}
+    </button>
+  </section>
+</main>

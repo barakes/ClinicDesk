@@ -1,3 +1,25 @@
 spring:
   application:
     name: clinicdesk
+  datasource:
+    # From environment variables only (IntelliJ run configuration, Render). Never in this file.
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      # Flyway creates the tables; Hibernate only checks that the code matches them.
+      ddl-auto: validate
+    open-in-view: false
+
+server:
+  # Render tells the server which port to use in PORT. On your computer it's 8080.
+  port: ${PORT:8080}
+
+limits:
+  # Render sits behind Cloudflare, which writes the real address of whoever sent the request in this header.
+  client-ip-header: CF-Connecting-IP
+
+app:
+  # The page's address, the only other site allowed to call this API from a browser.
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:4200}

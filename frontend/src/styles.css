@@ -1,1 +1,146 @@
-/* You can add global styles to this file, and also import other style files */
+@import '@fontsource/assistant/400.css';
+@import '@fontsource/assistant/600.css';
+@import '@fontsource/assistant/700.css';
+
+/* A quiet clinic desk: cool paper, dark ink, one deep teal for what can be done. */
+:root {
+  --paper: #f4f6f7;
+  --card: #ffffff;
+  --ink: #1c2730;
+  --muted: #5d6b75;
+  --line: #d9e0e4;
+  --accent: #0f5c5c;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3f0ef;
+  --danger: #a3332b;
+  --danger-soft: #fbeae8;
+  --focus: #e0a526;
+  --radius: 10px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #12191d;
+    --card: #1a242a;
+    --ink: #e8eef1;
+    --muted: #9fb0ba;
+    --line: #2d3b43;
+    --accent: #5fbcb4;
+    --accent-ink: #0b1a1a;
+    --accent-soft: #1c3533;
+    --danger: #f08c80;
+    --danger-soft: #3a2220;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Assistant', 'Segoe UI', Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Buttons: one main action per place (the accent), the rest quiet. */
+.button {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 8px 16px;
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 42px;
+}
+
+.button.main {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field label {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.field input {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  min-height: 42px;
+}
+
+.field .note {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.problem {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin: 0;
+}
+
+.hint {
+  color: var(--muted);
+  margin: 0;
+}
+
+/* Numbers and phones read left to right, even inside Hebrew. */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

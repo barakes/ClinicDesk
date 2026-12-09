@@ -561,7 +561,8 @@ class ApiTest {
         // Started a few minutes ago (Israel time, on a 5-minute mark): too late to answer.
         java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Jerusalem"));
         java.time.ZonedDateTime started = now.withSecond(0).withNano(0).minusMinutes(now.getMinute() % 5 + 5);
-        book(token, noa, started.toOffsetDateTime().toString(), 60);
+        // As an instant ("...T06:45:00Z"): a zoned time's toString() drops ":00" seconds, which isn't a valid instant.
+        book(token, noa, started.toInstant().toString(), 60);
         String startedLink = answerLink(token, started.toLocalDate().toString());
         mvc.perform(from(get("/api/answers/" + startedLink))).andExpect(jsonPath("$.open").value(false));
         mvc.perform(json(post("/api/answers/" + startedLink), "{\"response\":\"cancel\"}")).andExpect(status().isGone());

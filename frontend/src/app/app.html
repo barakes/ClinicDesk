@@ -1,17 +1,17 @@
 @if (auth.signedIn() && !forPatient()) {
-  <header class="bar">
-    <a class="brand" routerLink="/calendar">ClinicDesk</a>
-    <nav aria-label="ראשי">
-      <a routerLink="/calendar" routerLinkActive="here" ariaCurrentWhenActive="page">יומן</a>
-      <a routerLink="/reminders" routerLinkActive="here" ariaCurrentWhenActive="page">תזכורות</a>
-      <a routerLink="/payments" routerLinkActive="here" ariaCurrentWhenActive="page">תשלומים</a>
-      <a routerLink="/patients" routerLinkActive="here" ariaCurrentWhenActive="page">מטופלים</a>
-    </nav>
-    <button type="button" class="out" (click)="auth.signOut()">יציאה</button>
-  </header>
-  <main class="content">
-    <router-outlet />
-  </main>
-} @else {
+<header class="bar">
+  <a class="brand" routerLink="/calendar">ClinicDesk</a>
+  <nav aria-label="ראשי">
+    <a routerLink="/calendar" routerLinkActive="here" ariaCurrentWhenActive="page">יומן</a>
+    <a routerLink="/reminders" routerLinkActive="here" ariaCurrentWhenActive="page">תזכורות</a>
+    <a routerLink="/payments" routerLinkActive="here" ariaCurrentWhenActive="page">תשלומים</a>
+    <a routerLink="/patients" routerLinkActive="here" ariaCurrentWhenActive="page">מטופלים</a>
+  </nav>
+  <button type="button" class="out" (click)="auth.signOut()">יציאה</button>
+</header>
+<main class="content">
   <router-outlet />
+</main>
+} @else {
+<router-outlet />
 }
